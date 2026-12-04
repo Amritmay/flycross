@@ -1,5 +1,5 @@
 // FlyCross UI controller.
-import { store, newProject, newCross, uid, encodeProject, decodeProject, validProject } from './store.js';
+import { store, newProject, newCross, uid, encodeProject, decodeProject, validProject, isUntouchedDemo } from './store.js';
 import { parseParent, serializeInd, homologText, splitTop } from './parser.js';
 import { cross } from './engine.js';
 import { phenotype } from './phenotype.js';
@@ -32,7 +32,8 @@ function normalize(p) {
 }
 
 function loadInitial() {
-  const stored = store.load();
+  let stored = store.load();
+  if (isUntouchedDemo(stored)) stored = null;
   const m = location.hash.match(/^#p=(.+)$/);
   if (m) {
     try {

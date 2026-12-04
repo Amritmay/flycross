@@ -11,21 +11,14 @@ export function newCross(n) {
   return { id: uid(), name: `Cross ${n}`, parents: { F: newParent(), M: newParent() }, notes: '', created: Date.now() };
 }
 
+// A first visit starts with one empty cross and no genes of interest.
 export function newProject() {
   const c = newCross(1);
-  c.parents.F.text = 'w[1118]; myGene[KO]/CyO; UAS-myGene';
-  c.parents.M.text = 'y[1] w[*]; P{w[+mC]=Act5C-GAL4}25FO1/CyO, y[+]';
-  c.parents.M.source = { type: 'example', label: 'BDSC 4414' };
   return {
     version: 1,
     crosses: [c],
     activeId: c.id,
-    library: [
-      { id: uid(), symbol: 'myGene[KO]', chr: '2', inheritance: 'recessive', lethal: true, role: '', phenotype: '',
-        miniWhite: false, style: { color: '#c2185b', bold: true } },
-      { id: uid(), symbol: 'UAS-myGene', chr: '3', inheritance: 'none', lethal: false, role: 'UAS', phenotype: '',
-        miniWhite: true, style: { color: '#00897b', bold: true } },
-    ],
+    library: [],
     styles: {},
     flags: {},
     stocks: [],
@@ -54,6 +47,18 @@ export function decodeProject(s) {
   const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+// Earlier versions opened on a demo cross. A saved project that is still exactly that
+// untouched demo holds no work of the user's, so it is replaced by an empty project.
+const DEMO_F = 'w[1118]; myGene[KO]/CyO; UAS-myGene';
+const DEMO_M = 'y[1] w[*]; P{w[+mC]=Act5C-GAL4}25FO1/CyO, y[+]';
+export function isUntouchedDemo(p) {
+  if (!p || p.crosses?.length !== 1 || p.stocks?.length) return false;
+  const [c] = p.crosses;
+  const syms = (p.library || []).map((g) => g.symbol).join('|');
+  return c.name === 'Cross 1' && !c.notes && c.parents?.F?.text === DEMO_F && c.parents?.M?.text === DEMO_M
+    && syms === 'myGene[KO]|UAS-myGene' && !Object.keys(p.styles || {}).length && !Object.keys(p.flags || {}).length;
 }
 
 export function validProject(p) {
