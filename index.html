@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlyCross — Drosophila cross planner</title>
+  <meta name="description" content="Predict progeny of Drosophila melanogaster crosses from BDSC/FlyBase genotypes, and chain crosses over generations.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪰</text></svg>">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🪰</span>
+      <div>
+        <h1>FlyCross</h1>
+        <p class="tagline"><i>Drosophila melanogaster</i> cross planner</p>
+      </div>
+    </div>
+    <nav class="top-actions">
+      <button id="btnNewCross" class="btn primary">+ New cross</button>
+      <button id="btnExport" class="btn">Export</button>
+      <button id="btnImport" class="btn">Import</button>
+      <button id="btnShare" class="btn">Share link</button>
+      <button id="btnHelp" class="btn ghost">Help</button>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar">
+      <section class="side-sec">
+        <h2>Cross tree</h2>
+        <div id="crossTree"></div>
+      </section>
+      <section class="side-sec">
+        <div class="sec-head">
+          <h2>Genes of interest</h2>
+          <button id="btnAddGene" class="btn small">+ Add</button>
+        </div>
+        <p class="hint">Click a gene to insert it into the chromosome slot you last clicked.</p>
+        <div id="library"></div>
+      </section>
+      <section class="side-sec">
+        <h2>Balancers &amp; markers</h2>
+        <div id="quick"></div>
+      </section>
+      <section class="side-sec">
+        <h2>Saved stocks</h2>
+        <div id="stocks"></div>
+      </section>
+    </aside>
+
+    <main id="main"></main>
+  </div>
+
+  <footer class="foot">
+    Genetics rules follow Roote &amp; Prokop 2013 (<i>G3</i>), Kaufman 2017 (<i>Genetics</i>) and Miller <i>et al.</i> 2019 (<i>PLoS Genet</i>).
+    Genotype notation follows <a href="https://bdsc.indiana.edu/information/nomenclature.html" target="_blank" rel="noopener">BDSC</a> and
+    <a href="https://wiki.flybase.org/wiki/FlyBase:Nomenclature" target="_blank" rel="noopener">FlyBase</a> conventions.
+    Predictions assume no recombination and full viability of non-lethal classes; always confirm against your stocks.
+    <br><span id="dataCredit">Stock data: Bloomington Drosophila Stock Center (NIH P40OD018537).</span>
+  </footer>
+
+  <!-- Gene of interest editor -->
+  <dialog id="geneDialog">
+    <form method="dialog" id="geneForm">
+      <h3 id="geneDialogTitle">Gene of interest</h3>
+      <label>Symbol (as you will type it in genotypes, no spaces)
+        <input name="symbol" required pattern="[^\s;\/,]+" placeholder="e.g. myGene[KO], UAS-myGene, Mut1">
+      </label>
+      <div class="row">
+        <label>Chromosome
+          <select name="chr"><option value="X">X</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        </label>
+        <label>Visible phenotype
+          <select name="inheritance">
+            <option value="none">none / not scored</option>
+            <option value="recessive">recessive (homozygous)</option>
+            <option value="dominant">dominant (one copy)</option>
+          </select>
+        </label>
+      </div>
+      <label>Phenotype label (optional)
+        <input name="phenotype" placeholder="e.g. small wings">
+      </label>
+      <div class="row">
+        <label>Role
+          <select name="role">
+            <option value="">— none —</option>
+            <option value="GAL4">GAL4 driver</option>
+            <option value="UAS">UAS responder</option>
+            <option value="GAL80">GAL80</option>
+            <option value="GAL80ts">GAL80ts</option>
+            <option value="LexA">LexA driver</option>
+            <option value="LexAop">LexAop responder</option>
+            <option value="QF">QF driver</option>
+            <option value="QUAS">QUAS responder</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="lethal"> homozygous lethal</label>
+        <label class="check"><input type="checkbox" name="miniWhite"> carries mini-white</label>
+      </div>
+      <fieldset>
+        <legend>Appearance (applies everywhere, including progeny)</legend>
+        <div class="row">
+          <label>Text colour <input type="color" name="color" value="#c2185b"></label>
+          <label class="check"><input type="checkbox" name="bold" checked> bold</label>
+          <label class="check"><input type="checkbox" name="italic"> italic</label>
+          <label class="check"><input type="checkbox" name="underline"> underline</label>
+          <label class="check"><input type="checkbox" name="useBg"> highlight <input type="color" name="bg" value="#fff3c4"></label>
+        </div>
+        <div class="preview-line">Preview: <span id="genePreview"></span></div>
+      </fieldset>
+      <menu>
+        <button value="cancel" class="btn ghost" formnovalidate>Cancel</button>
+        <button value="ok" class="btn primary">Save gene</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="helpDialog" class="help">
+    <form method="dialog">
+      <h3>How to use FlyCross</h3>
+      <ol>
+        <li><b>Enter parents.</b> Paste a genotype exactly as BDSC lists it (e.g. <code>w[1118]; P{UAS-mCD8::GFP.L}LL5/CyO</code>), or type your own.
+          <code>;</code> separates chromosomes (X; 2; 3; 4), <code>/</code> separates homologs, a chromosome written once is homozygous, <code>+</code> is wild type.
+          BDSC omits wild-type chromosomes, so FlyCross guesses which chromosome each field is (balancers, landing sites, known genes). Check the chromosome selectors under each parent.
+          Or type a <b>BDSC stock number</b> (e.g. 4414) and press <i>Look up</i>: the genotype and its chromosomes come from a bundled copy of the BDSC stock list.</li>
+        <li><b>Genes of interest.</b> Add your own symbols (with chromosome, lethality, role and colour/font) in the sidebar, then type them or click to insert them.
+          Click any element in a genotype to change its colour or font, or to mark it homozygous lethal.</li>
+        <li><b>Read the progeny.</b> Each row is one unique genotype with its sex, frequency among surviving progeny and visible phenotype. Lethal classes are hidden unless you tick “show lethal”.</li>
+        <li><b>Keep crossing.</b> Use “→ ♀ next” / “→ ♂ next” on a progeny row to start a new cross with it, or load any earlier progeny into a parent with “Load…”. The cross tree tracks the generations.</li>
+      </ol>
+      <h4>What the model assumes</h4>
+      <ul>
+        <li>Chromosomes are inherited as intact units (no meiotic recombination; males and chromosome 4 never recombine anyway). Female recombination is a planned option.</li>
+        <li>Balancer homozygotes, homozygous dominant-lethal markers (Cy, Sb, Hu, Ubx, Dr…), deficiencies and genes you mark lethal are removed; ratios are renormalised over survivors.</li>
+        <li>2;3 translocation balancers (e.g. T(2;3)CyO-TM6B) segregate as a unit. Attached-X (C(1)DX, C(1)RM) and attached-XY (C(1;Y)) follow their special inheritance.</li>
+        <li>Eye colour from mini-white is dose dependent (1× light orange, 2× darker); it is also position dependent in reality.</li>
+      </ul>
+      <menu><button class="btn primary">Close</button></menu>
+    </form>
+  </dialog>
+
+  <div id="stylePop" class="popover" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
