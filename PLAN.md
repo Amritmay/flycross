@@ -160,7 +160,8 @@ Typical parents have fewer than 64 gametes each, so this enumerates instantly.
     - BDSC's chromosome field lines up with 98.5% of stocks.
     - When guessing without it, the parser agrees with BDSC 95.9% of the time.
     - 99.99% of stocks can be used as a male parent.
-- **Next:** phase 5 (genetics extras), phase 6 (GitHub Pages).
+- **Phase 6 is done.** The site is live at https://amritmay.github.io/flycross/ and serves from the `main` branch of https://github.com/Amritmay/flycross. The weekly BDSC refresh Action is in place.
+- **Next:** phase 5 (genetics extras: optional female recombination, more marker data).
 
 ## 6. Decisions (confirmed 2026-12-04)
 - **Recombination:** chromosomes move as intact units by default. Female recombination comes later as an optional mode (phase 5).
