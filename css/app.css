@@ -260,3 +260,158 @@ dialog.help li { margin: 6px 0; }
 .bdsc-row label { color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-size: 11px; }
 .bdsc-num { width: 96px; font: 13px var(--mono); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .bdsc-status { color: var(--muted); }
+
+/* ======================================================================
+   Phone layout. Applies only when index.html's start-up script adds the
+   "mobile" class to <html> (phones). Desktop and tablet are unaffected.
+   ====================================================================== */
+.m-only { display: none !important; }
+.pd-only { display: none; }
+.phone-desktop .pd-only { display: inline; }
+
+html.mobile { --nav-h: 58px; --safe-b: env(safe-area-inset-bottom, 0px); -webkit-text-size-adjust: 100%; }
+html.mobile body { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px); -webkit-tap-highlight-color: transparent; }
+html.mobile.sheet-open body { overflow: hidden; }
+
+/* top bar: logo, current cross, + New */
+html.mobile .topbar { flex-wrap: nowrap; gap: 8px; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+html.mobile .brand { gap: 6px; flex: 0 0 auto; }
+html.mobile .logo { font-size: 22px; }
+html.mobile .brand h1 { font-size: 17px; }
+html.mobile .tagline { display: none; }
+html.mobile .top-actions { flex: 1; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
+html.mobile .top-actions .btn:not(#btnNewCross) { display: none; }
+html.mobile #btnNewCross { white-space: nowrap; padding: 8px 12px; }
+html.mobile .m-cross {
+  display: inline-flex !important; align-items: center; gap: 4px; min-width: 0; flex: 1 1 auto;
+  font: 600 14px inherit; font-family: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer;
+}
+html.mobile .m-cross #mCrossName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.mobile .m-cross .caret { color: var(--muted); font-size: 11px; }
+
+/* main content fills the screen */
+html.mobile .layout { display: block; padding: 8px; }
+html.mobile #main { gap: 10px; }
+html.mobile .card { padding: 12px; }
+html.mobile .parents { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html.mobile .parents > .card, html.mobile #main > .card { min-width: 0; }
+html.mobile .cross-x { font-size: 20px; justify-self: center; line-height: 1; }
+html.mobile .foot { padding: 8px 12px 12px; }
+html.mobile #progeny { scroll-margin-top: 64px; }
+
+/* iOS zooms into inputs under 16px: keep form controls at 16px */
+html.mobile input:not([type=checkbox]):not([type=color]):not([type=radio]),
+html.mobile select, html.mobile textarea { font-size: 16px; }
+html.mobile .cross-name { font-size: 18px; }
+
+/* parent cards */
+html.mobile .card-head { flex-wrap: wrap; }
+html.mobile .load-sel { max-width: 100%; width: 100%; min-width: 0; flex: 1 1 100%; padding: 8px; }
+html.mobile .bdsc-num { flex: 1; width: auto; min-width: 0; padding: 6px 8px; }
+html.mobile .bdsc-row .btn { padding: 7px 14px; }
+html.mobile .bdsc-status { flex-basis: 100%; }
+html.mobile .field { max-width: 100%; }
+html.mobile .field code { max-width: 46vw; }
+html.mobile .sexsel { flex-wrap: wrap; }
+html.mobile .sexsel select { max-width: 100%; flex: 1 1 100%; padding: 6px; }
+html.mobile .chr-editor th { width: 38px; }
+html.mobile .chr-editor input { padding: 6px; }
+html.mobile .card-actions { flex-wrap: wrap; }
+html.mobile .card-actions .btn { flex: 1; padding: 8px 10px; }
+html.mobile .parent-render { overflow-x: auto; }
+
+/* bigger touch targets */
+html.mobile .btn.small, html.mobile .btn.tiny { padding: 7px 11px; font-size: 13px; }
+html.mobile .icon-btn { padding: 6px 9px; font-size: 17px; }
+html.mobile .lib-ins, html.mobile .quick { padding: 7px 10px; font-size: 14px; }
+html.mobile #quick { gap: 7px; }
+html.mobile .tree-node { padding: 10px; }
+
+/* progeny: controls fold away, each class is a card */
+html.mobile .prog-head { display: block; }
+html.mobile .m-controls { margin-top: 8px; }
+html.mobile .m-controls summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); padding: 6px 0; }
+html.mobile .controls { gap: 10px 14px; padding: 8px 0 2px; font-size: 14px; }
+html.mobile .controls select, html.mobile .controls input[type=number] { padding: 5px 6px; }
+html.mobile .controls input[type=checkbox] { width: 18px; height: 18px; }
+html.mobile .summary { flex-direction: column; gap: 3px; font-size: 13px; }
+html.mobile .table-wrap { overflow: visible; }
+html.mobile .progeny-table, html.mobile .progeny-table tbody { display: block; }
+html.mobile .progeny-table thead { display: none; }
+html.mobile .progeny-table tr {
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline;
+  gap: 4px 8px; padding: 10px 2px; border-bottom: 1px solid var(--line);
+}
+html.mobile .progeny-table td { border: 0; padding: 0; display: block; }
+html.mobile .progeny-table td.num { grid-row: 1; grid-column: 1; width: auto; text-align: left; font-weight: 600; }
+html.mobile .progeny-table td.num:not(:empty)::before { content: "#"; }
+html.mobile .progeny-table td.sex { grid-row: 1; grid-column: 2; width: auto; font-size: 18px; }
+html.mobile .progeny-table td.freq { grid-row: 1; grid-column: 3; }
+html.mobile .progeny-table td.exp { grid-row: 1; grid-column: 4; font-weight: 400; }
+html.mobile .progeny-table td.exp::before { content: "expect "; }
+html.mobile .progeny-table td.geno { grid-column: 1 / -1; overflow-x: auto; }
+html.mobile .progeny-table td.pheno { grid-column: 1 / -1; max-width: none; }
+html.mobile .progeny-table td.act { grid-column: 1 / -1; text-align: left; display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; padding-top: 4px; }
+html.mobile .progeny-table td.act .use { flex: 1 1 auto; }
+html.mobile .progeny-table tr.grp { display: block; padding: 0; border: 0; }
+html.mobile .progeny-table tr.grp td { display: block; padding: 8px 6px; border-radius: 6px; }
+html.mobile .progeny-table tr:hover td { background: none; }
+html.mobile .progeny-table tr.grp:hover td { background: var(--bg); }
+
+/* sidebar becomes a slide-up sheet */
+html.mobile #sidebar {
+  position: fixed; left: 0; right: 0; top: auto; bottom: calc(var(--nav-h) + var(--safe-b));
+  max-height: calc(100dvh - var(--nav-h) - var(--safe-b) - 56px); overflow-y: auto; overscroll-behavior: contain;
+  z-index: 45; gap: 10px; padding: 0 10px 12px; background: var(--bg);
+  border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, .25);
+  transform: translateY(110%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s;
+}
+html.mobile #sidebar.open { transform: none; visibility: visible; transition: transform .22s ease; }
+html.mobile #sidebar .side-sec { display: none; }
+html.mobile #sidebar[data-sheet="tree"] .side-sec[data-sheet="tree"],
+html.mobile #sidebar[data-sheet="genes"] .side-sec[data-sheet="genes"],
+html.mobile #sidebar[data-sheet="more"] .side-sec[data-sheet="more"] { display: block !important; }
+html.mobile #sidebar .more-actions { order: -1; }
+html.mobile .sheet-head {
+  display: flex !important; justify-content: space-between; align-items: center; order: -2;
+  position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 12px 4px 4px; font-size: 16px;
+}
+html.mobile .sheet-head::before {
+  content: ""; position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px;
+  border-radius: 2px; background: var(--line);
+}
+html.mobile #sheetBackdrop { display: block !important; position: fixed; inset: 0; z-index: 44; background: rgba(10, 12, 16, .4); }
+html.mobile #sheetBackdrop[hidden] { display: none !important; }
+html.mobile .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+html.mobile .more-grid .btn { padding: 11px 8px; }
+
+/* bottom navigation */
+html.mobile #mNav {
+  display: flex !important; position: fixed; left: 0; right: 0; bottom: 0; z-index: 46;
+  height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+html.mobile #mNav button {
+  flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; background: transparent; color: var(--muted); font: 11px/1.1 system-ui, -apple-system, sans-serif; cursor: pointer; padding: 4px 0;
+}
+html.mobile #mNav .ni { font-size: 19px; line-height: 1.1; }
+html.mobile #mNav button.on { color: var(--accent); font-weight: 600; }
+html.mobile #mNav button.on::before { content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+html.mobile .nbadge {
+  position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; padding: 1px 5px; border-radius: 99px;
+  background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; text-align: center;
+}
+html.mobile .nbadge[hidden] { display: none; }
+
+/* popover and toast sit above the bottom bar */
+html.mobile .popover {
+  position: fixed; left: 8px !important; right: 8px; top: auto !important; width: auto;
+  bottom: calc(var(--nav-h) + var(--safe-b) + 8px); z-index: 50; font-size: 15px;
+}
+html.mobile .popover .pop-body label { margin: 9px 0; }
+html.mobile .toast { bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 60; }
+html.mobile dialog { width: 96vw; max-height: 88dvh; padding: 14px; }
+html.mobile dialog .row > label { min-width: 100%; }
+html.mobile dialog .row > label.check { min-width: 0; }

@@ -2,7 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // Choose the layout before anything is drawn: phones get the mobile layout, computers and tablets the desktop one.
+    // Override with ?view=mobile, ?view=desktop or ?view=auto (remembered on this device).
+    (function () {
+      var d = document.documentElement, ls = null;
+      try { ls = window.localStorage; } catch (e) {}
+      var q = new URLSearchParams(location.search).get('view');
+      if (q && ls) { if (q === 'auto') ls.removeItem('flycross.view'); else ls.setItem('flycross.view', q); }
+      var pref = q && q !== 'auto' ? q : (ls && ls.getItem('flycross.view'));
+      var uad = navigator.userAgentData;
+      var phone = (uad && uad.mobile) ||
+        /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|Opera Mini|webOS/i.test(navigator.userAgent) ||
+        (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+      if (pref === 'mobile' || (phone && pref !== 'desktop')) d.classList.add('mobile');
+      else if (phone) d.classList.add('phone-desktop');
+    })();
+  </script>
   <title>FlyCross — Drosophila cross planner</title>
   <meta name="description" content="Predict progeny of Drosophila melanogaster crosses from BDSC/FlyBase genotypes, and chain crosses over generations.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪰</text></svg>">
@@ -18,6 +35,7 @@
       </div>
     </div>
     <nav class="top-actions">
+      <button id="mCross" class="m-only m-cross" aria-label="Choose a cross"><span id="mCrossName">—</span> <span class="caret">▾</span></button>
       <button id="btnNewCross" class="btn primary">+ New cross</button>
       <button id="btnExport" class="btn">Export</button>
       <button id="btnImport" class="btn">Import</button>
@@ -27,12 +45,16 @@
   </header>
 
   <div class="layout">
-    <aside id="sidebar">
-      <section class="side-sec">
+    <aside id="sidebar" aria-label="Crosses, genes and stocks">
+      <div class="sheet-head m-only">
+        <b id="sheetTitle"></b>
+        <button id="sheetClose" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <section class="side-sec" data-sheet="tree">
         <h2>Cross tree</h2>
         <div id="crossTree"></div>
       </section>
-      <section class="side-sec">
+      <section class="side-sec" data-sheet="genes">
         <div class="sec-head">
           <h2>Genes of interest</h2>
           <button id="btnAddGene" class="btn small">+ Add</button>
@@ -40,13 +62,23 @@
         <p class="hint">Click a gene to insert it into the chromosome slot you last clicked.</p>
         <div id="library"></div>
       </section>
-      <section class="side-sec">
+      <section class="side-sec" data-sheet="genes">
         <h2>Balancers &amp; markers</h2>
         <div id="quick"></div>
       </section>
-      <section class="side-sec">
+      <section class="side-sec" data-sheet="more">
         <h2>Saved stocks</h2>
         <div id="stocks"></div>
+      </section>
+      <section class="side-sec m-only more-actions" data-sheet="more">
+        <h2>Project</h2>
+        <div class="more-grid">
+          <button class="btn" data-proxy="btnExport">⇩ Export</button>
+          <button class="btn" data-proxy="btnImport">⇧ Import</button>
+          <button class="btn" data-proxy="btnShare">🔗 Share link</button>
+          <button class="btn" data-proxy="btnHelp">? Help</button>
+        </div>
+        <button id="btnDesktopView" class="btn small ghost">Use the desktop layout on this device</button>
       </section>
     </aside>
 
@@ -58,6 +90,7 @@
     Genotype notation follows <a href="https://bdsc.indiana.edu/information/nomenclature.html" target="_blank" rel="noopener">BDSC</a> and
     <a href="https://wiki.flybase.org/wiki/FlyBase:Nomenclature" target="_blank" rel="noopener">FlyBase</a> conventions.
     Predictions assume no recombination and full viability of non-lethal classes; always confirm against your stocks.
+    <span class="pd-only"><br><a href="?view=mobile">Switch to the mobile layout</a></span>
     <br><span id="dataCredit">Stock data: Bloomington Drosophila Stock Center (NIH P40OD018537).</span>
   </footer>
 
@@ -142,6 +175,14 @@
     </form>
   </dialog>
 
+  <div id="sheetBackdrop" class="m-only" hidden></div>
+  <nav id="mNav" class="m-only" aria-label="Sections">
+    <button data-nav="parents" class="on"><span class="ni">♀×♂</span><span>Parents</span></button>
+    <button data-nav="progeny"><span class="ni">▤</span><span>Progeny</span><b class="nbadge" id="navProgCount" hidden></b></button>
+    <button data-nav="tree"><span class="ni">🌳</span><span>Crosses</span></button>
+    <button data-nav="genes"><span class="ni">🧬</span><span>Genes</span></button>
+    <button data-nav="more"><span class="ni">☰</span><span>More</span></button>
+  </nav>
   <div id="stylePop" class="popover" hidden></div>
   <div id="toast" class="toast" hidden></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>

@@ -28,6 +28,11 @@ FlyCross is a static web app. You enter the genotypes of a female and a male fly
   - GAL4>UAS, LexA>LexAop and QF>QUAS combinations, with GAL80/GAL80ts.
 - **Genes of interest**: define placeholders with a chromosome, inheritance, lethality, role (GAL4/UAS…) and your own colour and font. Click any element of a genotype to restyle it. The styling follows the gene into every progeny row and later generation.
 - **Recursive crosses**: send any progeny into a new cross ("→ ♀ next cross"), or load progeny from any earlier cross. The cross tree tracks F1, F2, F3 and so on.
+- **Phone layout**:
+  - On phones, the page detects the device and switches to a layout made for small screens. Computers and tablets keep the desktop layout.
+  - The parents and progeny fill the screen, and each progeny class is shown as a card.
+  - A bottom bar jumps between Parents and Progeny and opens slide-up panels for Crosses, Genes & markers, and Stocks & project.
+  - Add `?view=desktop`, `?view=mobile` or `?view=auto` to the address to override the choice on that device.
 - Your work autosaves in the browser. You can also export or import it as JSON, or share it as a link that holds the whole project.
 
 ## Run locally

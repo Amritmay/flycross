@@ -7,6 +7,7 @@ import { setContext } from './elements.js';
 import { setRenderContext, renderGenotype, renderChips, renderElement, esc, plainGenotype } from './render.js';
 import { EXAMPLES, QUICK_INSERT } from './knowledge.js';
 import { lookupStock, loadMeta, loadGeneMap, bdscUrl, flybaseUrl } from './bdsc.js';
+import { MOBILE, initMobile, closeSheet, setNavCount, setCrossTitle } from './mobile.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -134,6 +135,8 @@ function renderTree() {
   $('#crossTree').innerHTML = P.crosses.length
     ? `<ul class="tree">${roots.map(node).join('')}</ul>`
     : '<p class="muted">No crosses. Click <b>+ New cross</b> to start.</p>';
+  const ac = active();
+  setCrossTitle(ac ? `${ac.name} · F${gen(ac)}` : 'No cross');
 }
 
 function renderLibrary() {
@@ -374,7 +377,7 @@ function renderDerived(s) {
     };
     html += `
       <details class="editor" ${P.ui.editorOpen !== false ? 'open' : ''}>
-        <summary>Chromosome editor <span class="muted">(click a slot, then a gene in the sidebar to insert it)</span></summary>
+        <summary>Chromosome editor <span class="muted">(${MOBILE ? 'tap a slot, then a gene under <b>Genes</b>' : 'click a slot, then a gene in the sidebar'} to insert it)</span></summary>
         <table class="chr-editor">
           ${row('X', s === 'M' ? 'X / Y' : 'X')}
           ${row('2', '2')}${row('3', '3')}${row('4', '4')}
@@ -441,7 +444,8 @@ function rebuildFromEditor(s) {
 
 function insertToken(tok) {
   if (!lastFocus || !document.contains(lastFocus.el)) {
-    toast('First click a chromosome slot (or the genotype box) of a parent, then click the gene.');
+    toast(MOBILE ? 'First tap a chromosome slot (or the genotype box) of a parent, then tap the gene here.'
+      : 'First click a chromosome slot (or the genotype box) of a parent, then click the gene.');
     return;
   }
   const el = lastFocus.el;
@@ -451,6 +455,7 @@ function insertToken(tok) {
     const pad = pre && !/[\s;/]$/.test(pre) ? ' ' : '';
     el.value = pre + pad + tok + post;
     el.dispatchEvent(new Event('input'));
+    if (MOBILE) { toast(`Inserted ${tok} into the ${lastFocus.s === 'F' ? 'female' : 'male'} genotype.`); return; }
     el.focus();
     el.selectionStart = el.selectionEnd = (pre + pad + tok).length;
     return;
@@ -460,6 +465,7 @@ function insertToken(tok) {
   const g = P.library.find((x) => x.symbol === tok);
   const chr = el.closest('tr')?.dataset.chr;
   if (g && chr && g.chr !== chr) toast(`Note: ${tok} is defined on chromosome ${g.chr}, but you put it on ${chr}.`);
+  else if (MOBILE) toast(`Inserted ${tok} on chromosome ${chr || '?'} of the ${lastFocus.s === 'F' ? 'female' : 'male'}.`);
   rebuildFromEditor(lastFocus.s);
 }
 
@@ -473,9 +479,10 @@ function renderProgeny() {
   if (!box) return;
   const { f, m, res } = computeCross(c);
   const ui = P.ui;
+  const ctlOpen = MOBILE ? `<details class="m-controls" ${renderProgeny.ctlOpen ? 'open' : ''}><summary>View options</summary>` : '';
   const controls = `
     <div class="prog-head">
-      <h2>Progeny <span class="muted">(F${gen(c)})</span></h2>
+      <h2>Progeny <span class="muted">(F${gen(c)})</span></h2>${ctlOpen}
       <div class="controls">
         <label>Sex <select data-ui="sex">
           <option value="all" ${ui.sex === 'all' ? 'selected' : ''}>all</option>
@@ -488,10 +495,11 @@ function renderProgeny() {
           <option value="stacked" ${ui.notation === 'stacked' ? 'selected' : ''}>stacked</option></select></label>
         <label class="check" title="Show [brackets] instead of superscripts"><input type="checkbox" data-ui="raw" ${ui.raw ? 'checked' : ''}> raw text</label>
         <label title="Expected flies out of N scored progeny">Expected of N <input type="number" min="0" step="10" data-ui="n" value="${esc(ui.n)}" placeholder="e.g. 200"></label>
-      </div>
+      </div>${MOBILE ? '</details>' : ''}
     </div>`;
   if (!res) {
     const why = [f.empty ? 'female' : null, m.empty ? 'male' : null].filter(Boolean);
+    setNavCount(0);
     box.innerHTML = controls + `<p class="muted big-empty">${why.length ? `Enter the ${why.join(' and ')} genotype to see the progeny.` : 'Fix the parent genotype errors above to see the progeny.'}</p>`;
     bindControls(box);
     return;
@@ -510,7 +518,7 @@ function renderProgeny() {
     const freq = k.status === 'lethal'
       ? `<span class="dead" title="fraction of all zygotes">† ${k.p.toString()}</span>`
       : `<b>${k.pv.toString()}</b> <span class="muted">${pct(k.pv)}</span>`;
-    const exp = showN ? `<td class="num">${k.pv ? Math.round(N * k.pv.value) : 0}</td>` : '';
+    const exp = showN ? `<td class="num exp">${k.pv ? Math.round(N * k.pv.value) : 0}</td>` : '';
     const note = k.status === 'lethal' ? `<div class="why">dies: ${esc(k.reasons.join('; '))}</div>`
       : k.status === 'sterile' ? `<div class="why">${esc(k.sterile.join('; '))}</div>` : '';
     const copyBtn = `<button class="btn tiny ghost" data-copykey="${encodeURIComponent(k.key)}" title="Copy this genotype as text (BDSC notation)">⧉ Copy</button>`;
@@ -558,6 +566,7 @@ function renderProgeny() {
     </table></div>
     <p class="footnote">Frequencies are among surviving progeny. Virgin females must be collected for the next cross.</p>`;
   bindControls(box);
+  setNavCount(viable.length);
 
   $$('[data-use]', box).forEach((b) => b.addEventListener('click', () => useAsParent(c, decodeURIComponent(b.dataset.key), b.dataset.use)));
   $$('[data-copykey]', box).forEach((b) => b.addEventListener('click', () => {
@@ -571,6 +580,8 @@ function renderProgeny() {
 }
 
 function bindControls(box) {
+  const det = $('details.m-controls', box);
+  if (det) det.addEventListener('toggle', () => { renderProgeny.ctlOpen = det.open; });
   $$('[data-ui]', box).forEach((el) => el.addEventListener(el.type === 'number' ? 'input' : 'change', () => {
     const k = el.dataset.ui;
     P.ui[k] = el.type === 'checkbox' ? el.checked : el.value;
@@ -598,7 +609,7 @@ function useAsParent(fromCross, key, sex) {
   renderMain();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   toast(`New cross: ${fromCross.name} #${k.num} as ${sex === 'F' ? 'female' : 'male'}. Now choose the other parent.`);
-  setTimeout(() => $(`#gt-${sex === 'F' ? 'M' : 'F'}`)?.focus(), 50);
+  if (!MOBILE) setTimeout(() => $(`#gt-${sex === 'F' ? 'M' : 'F'}`)?.focus(), 50);
 }
 
 function saveStock(text, overrides, defName) {
@@ -750,6 +761,8 @@ function addCross() {
   save();
   renderTree();
   renderMain();
+  closeSheet();
+  if (MOBILE) window.scrollTo({ top: 0 });
   return c;
 }
 
@@ -815,6 +828,8 @@ function wire() {
       if (!active()) addCross();
       setParent(t.dataset.stockUse, { text: st.text, overrides: st.overrides || [], source: { type: 'stock', label: `saved stock “${st.name}”` } });
       renderMain(); renderTree();
+      closeSheet();
+      toast(`Loaded ${st.name} as the ${t.dataset.stockUse === 'F' ? 'female' : 'male'} parent.`);
       return;
     }
     if (t.dataset.delStock) {
@@ -822,7 +837,7 @@ function wire() {
       save(); renderStocks();
       return;
     }
-    if (t.dataset.id) { P.activeId = t.dataset.id; save(); renderTree(); renderMain(); }
+    if (t.dataset.id) { P.activeId = t.dataset.id; save(); renderTree(); renderMain(); closeSheet(); if (MOBILE) window.scrollTo({ top: 0 }); }
   });
   // keep focus target when clicking sidebar buttons
   $('#sidebar').addEventListener('mousedown', (e) => { if (e.target.closest('[data-ins]')) e.preventDefault(); });
@@ -842,6 +857,7 @@ function wire() {
 }
 
 wire();
+initMobile();
 renderAll();
 // Stock-list extras (gene → chromosome table, snapshot date) load in the background.
 loadMeta().then((m) => {
