@@ -95,7 +95,12 @@ code { font-family: var(--mono); font-size: 12px; }
 .tree-node:hover { background: var(--bg); }
 .tree-node.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .tn-top { display: flex; align-items: center; gap: 6px; }
-.tn-name { font-weight: 600; flex: 1; }
+.tn-name { font-weight: 600; flex: 1; min-width: 0; }
+.tn-no { font-variant-numeric: tabular-nums; }
+.tn-label { font-weight: 400; color: var(--muted); }
+.tn-orphan { font-size: 11px; color: var(--warn); margin-top: 1px; }
+.tree-node.tree-link { padding: 3px 8px; font-size: 12px; border-style: dashed; border-color: var(--line); }
+.tree-node.tree-link.active { border-color: var(--accent); }
 .tn-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
 .tn-sub .f { color: var(--female); } .tn-sub .m { color: var(--male); }
 .badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
@@ -118,7 +123,8 @@ code { font-family: var(--mono); font-size: 12px; }
 
 /* cross header */
 .cross-head .ch-row { display: flex; align-items: center; gap: 10px; }
-.cross-name { font: 600 18px inherit; font-family: inherit; border: 1px solid transparent; background: transparent; color: var(--ink); padding: 3px 6px; border-radius: 6px; flex: 1; min-width: 0; }
+.cross-no { font-weight: 700; font-size: 18px; white-space: nowrap; padding-left: 6px; font-variant-numeric: tabular-nums; }
+.cross-name { font-family: inherit; font-weight: 400; font-size: 16px; border: 1px solid transparent; background: transparent; color: var(--ink); padding: 3px 6px; border-radius: 6px; flex: 1; min-width: 0; }
 .cross-name:hover, .cross-name:focus { border-color: var(--line); outline: none; }
 .cross-notes { width: 100%; margin-top: 6px; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--bg); color: var(--ink); resize: vertical; }
 .lineage { font-size: 12px; color: var(--muted); margin: 4px 6px; }
@@ -303,7 +309,7 @@ html.mobile #progeny { scroll-margin-top: 64px; }
 /* iOS zooms into inputs under 16px: keep form controls at 16px */
 html.mobile input:not([type=checkbox]):not([type=color]):not([type=radio]),
 html.mobile select, html.mobile textarea { font-size: 16px; }
-html.mobile .cross-name { font-size: 18px; }
+html.mobile .cross-name { font-size: 16px; }
 
 /* parent cards */
 html.mobile .card-head { flex-wrap: wrap; }

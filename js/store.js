@@ -7,13 +7,15 @@ export function newParent(text = '') {
   return { text, overrides: [], sexChoice: 0, source: { type: 'typed' } };
 }
 
-export function newCross(n) {
-  return { id: uid(), name: `Cross ${n}`, parents: { F: newParent(), M: newParent() }, notes: '', created: Date.now() };
+// no: hierarchical number (see numbering.js); owner: id of the cross it is numbered under;
+// name: optional label the user adds after the number.
+export function newCross(no = '1', owner = null) {
+  return { id: uid(), no, owner, name: '', parents: { F: newParent(), M: newParent() }, notes: '', created: Date.now() };
 }
 
 // A first visit starts with one empty cross and no genes of interest.
 export function newProject() {
-  const c = newCross(1);
+  const c = newCross('1');
   return {
     version: 1,
     crosses: [c],

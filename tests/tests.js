@@ -5,6 +5,7 @@ import { setContext } from '../js/elements.js';
 import { phenotype } from '../js/phenotype.js';
 import { EXAMPLES } from '../js/knowledge.js';
 import { chOverrides, fromRecord } from '../js/bdsc.js';
+import { numberNew, nextNo, relocate, ensureNumbers, treeOwner, linkOf, compareNo } from '../js/numbering.js';
 
 const results = [];
 function test(name, fn) {
@@ -161,6 +162,76 @@ test('attached-XY male without free Y', () => {
   const r = parseParent('C(1;Y)1, y[1]; In(3R)Antp[Ns-rv72], Antp[Ns-rv72]/TM6', { sex: 'M' });
   ok(r.ind, r.errors.join());
 });
+
+// ---------- Cross numbering (1, 1.1, 2 …) ----------
+{
+  let n = 0;
+  const prog = (crossId) => ({ text: '+', source: { type: 'progeny', crossId } });
+  const typed = () => ({ text: '+', source: { type: 'typed' } });
+  const mk = (list, F = typed(), M = typed()) => {
+    const c = { id: `c${++n}`, name: '', parents: { F, M } };
+    numberNew(list, c);
+    list.push(c);
+    return c;
+  };
+  const scheme = () => {
+    const L = [];
+    const c1 = mk(L);
+    const c11 = mk(L, prog(c1.id));
+    const c12 = mk(L, typed(), prog(c1.id));
+    const c2 = mk(L);
+    const c21 = mk(L, prog(c2.id));
+    return { L, c1, c11, c12, c2, c21 };
+  };
+  test('numbers: top level, children and siblings', () => {
+    const { c1, c11, c12, c2, c21 } = scheme();
+    eq([c1.no, c11.no, c12.no, c2.no, c21.no], ['1', '1.1', '1.2', '2', '2.1']);
+  });
+  test('numbers: mixed cross follows the female line, linked under the male line', () => {
+    const { L, c11, c21 } = scheme();
+    const a = mk(L, prog(c11.id), prog(c21.id));
+    const b = mk(L, prog(c21.id), prog(c11.id));
+    const byId = new Map(L.map((c) => [c.id, c]));
+    eq([a.no, b.no], ['1.1.1', '2.1.1']);
+    eq([linkOf(a, byId), linkOf(b, byId)], [c21.id, c11.id]);
+  });
+  test('numbers: sibling cross within one line has no link', () => {
+    const { L, c11 } = scheme();
+    const s = mk(L, prog(c11.id), prog(c11.id));
+    eq([s.no, linkOf(s, new Map(L.map((c) => [c.id, c])))], ['1.1.1', null]);
+  });
+  test('numbers: deleting keeps numbers; next numbers skip those in use', () => {
+    const { L, c1, c11 } = scheme();
+    const rest = L.filter((c) => c !== c1);
+    eq(c11.no, '1.1');
+    eq(treeOwner(c11, new Map(rest.map((c) => [c.id, c]))), null);
+    eq(nextNo(rest, null), '3');
+    eq(nextNo([], null), '1');
+    eq(nextNo(rest.filter((c) => !c.no.startsWith('1.')), '1'), '1.1');
+  });
+  test('numbers: changing the female parent moves the cross and its sub-tree', () => {
+    const { L, c12, c21 } = scheme();
+    const g = mk(L, prog(c12.id));
+    c12.parents.F = prog(c21.id);
+    const moved = relocate(L, c12);
+    eq(moved, { from: '1.2', to: '2.1.1' });
+    eq(g.no, '2.1.1.1');
+    eq(relocate(L, c12), null);
+  });
+  test('numbers: old "Cross N" projects are converted; custom names kept', () => {
+    const L = [
+      { id: 'a', name: 'Cross 1', parents: { F: typed(), M: typed() } },
+      { id: 'b', name: 'Cross 2', parents: { F: prog('a'), M: typed() } },
+      { id: 'c', name: 'Rab5 rescue', parents: { F: typed(), M: prog('b') } },
+      { id: 'd', name: 'Cross 4', parents: { F: typed(), M: typed() } },
+    ];
+    ok(ensureNumbers(L));
+    eq(L.map((c) => c.no), ['1', '1.1', '1.1.1', '2']);
+    eq(L.map((c) => c.name), ['', '', 'Rab5 rescue', '']);
+    ok(!ensureNumbers(L), 'second run changes nothing');
+  });
+  test('numbers: natural order', () => eq(['1.10', '2', '1.2', '1'].sort(compareNo), ['1', '1.2', '1.10', '2']));
+}
 
 // ---------- Report ----------
 const pass = results.filter((r) => r.ok).length;

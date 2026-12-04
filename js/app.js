@@ -8,6 +8,7 @@ import { setRenderContext, renderGenotype, renderChips, renderElement, esc, plai
 import { EXAMPLES, QUICK_INSERT } from './knowledge.js';
 import { lookupStock, loadMeta, loadGeneMap, bdscUrl, flybaseUrl } from './bdsc.js';
 import { MOBILE, initMobile, closeSheet, setNavCount, setCrossTitle } from './mobile.js';
+import { treeOwner, linkOf, compareNo, numberNew, relocate, ensureNumbers, crossLabel } from './numbering.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -27,6 +28,7 @@ function normalize(p) {
   p.stocks = p.stocks || [];
   p.library = p.library || [];
   delete p.nextCrossNo; // numbering is derived from the crosses that still exist
+  ensureNumbers(p.crosses); // hierarchical numbers (1, 1.1, 2 …); converts older projects
   if (!p.crosses.some((c) => c.id === p.activeId)) p.activeId = p.crosses.length ? p.crosses[0].id : null;
   return p;
 }
@@ -50,12 +52,6 @@ function loadInitial() {
 
 const save = () => store.save(P);
 
-// Next "Cross N" number: one more than the highest number still in the tree,
-// so deleting every cross starts again from Cross 1.
-function nextCrossNo() {
-  const nums = P.crosses.map((c) => /^Cross (\d+)$/.exec((c.name || '').trim())).filter(Boolean).map((m) => +m[1]);
-  return nums.length ? Math.max(...nums) + 1 : 1;
-}
 const active = () => P.crosses.find((c) => c.id === P.activeId);
 const crossById = (id) => P.crosses.find((c) => c.id === id);
 
@@ -120,24 +116,43 @@ function numberedClasses(res) {
 
 // ---------------- sidebar ----------------
 
+// The tree follows the female parent's line; a cross whose male came from another cross
+// also appears there as a link (↪). See numbering.js for the rules.
 function renderTree() {
-  const roots = P.crosses.filter((c) => !parentCrossIds(c).length);
-  const kids = (id) => P.crosses.filter((c) => parentCrossIds(c)[0] === id);
+  const byId = new Map(P.crosses.map((c) => [c.id, c]));
+  const owner = new Map(P.crosses.map((c) => [c.id, treeOwner(c, byId)]));
+  const byNo = (a, b) => compareNo(a.no, b.no);
+  const roots = P.crosses.filter((c) => !owner.get(c.id)).sort(byNo);
+  const kids = (id) => P.crosses.filter((c) => owner.get(c.id) === id).sort(byNo);
+  const links = (id) => P.crosses.filter((c) => linkOf(c, byId) === id).sort(byNo);
   const short = (t) => esc(trunc(t.trim() || '—', 34));
-  const node = (c) => `
+  const orphan = (c) => !owner.get(c.id) && String(c.no).includes('.');
+  const linkNode = (c, hereId) => {
+    const sx = c.parents.M.source?.crossId === hereId ? '♂' : '♀';
+    return `
+    <li><div class="tree-node tree-link ${c.id === P.activeId ? 'active' : ''}" data-id="${c.id}" tabindex="0"
+      title="${esc(crossLabel(c))} sits under its female parent's cross; its ${sx} parent came from this cross.">
+      <span class="tn-no">↪ Cross ${esc(c.no)}</span> <span class="muted">${sx} parent from here</span>
+    </div></li>`;
+  };
+  const node = (c) => {
+    const sub = [...kids(c.id).map(node), ...links(c.id).map((l) => linkNode(l, c.id))];
+    return `
     <li>
       <div class="tree-node ${c.id === P.activeId ? 'active' : ''}" data-id="${c.id}" tabindex="0">
-        <div class="tn-top"><span class="tn-name">${esc(c.name)}</span><span class="badge">F${gen(c)}</span>
+        <div class="tn-top"><span class="tn-name"><span class="tn-no">Cross ${esc(c.no)}</span>${c.name ? ` <span class="tn-label">${esc(c.name)}</span>` : ''}</span><span class="badge">F${gen(c)}</span>
           <button class="icon-btn" data-del="${c.id}" title="Delete this cross" aria-label="Delete cross">×</button></div>
+        ${orphan(c) ? `<div class="tn-orphan">from deleted Cross ${esc(c.no.slice(0, c.no.lastIndexOf('.')))}</div>` : ''}
         <div class="tn-sub"><span class="f">♀</span> ${short(c.parents.F.text)}<br><span class="m">♂</span> ${short(c.parents.M.text)}</div>
       </div>
-      ${kids(c.id).length ? `<ul>${kids(c.id).map(node).join('')}</ul>` : ''}
+      ${sub.length ? `<ul>${sub.join('')}</ul>` : ''}
     </li>`;
+  };
   $('#crossTree').innerHTML = P.crosses.length
     ? `<ul class="tree">${roots.map(node).join('')}</ul>`
     : '<p class="muted">No crosses. Click <b>+ New cross</b> to start.</p>';
   const ac = active();
-  setCrossTitle(ac ? `${ac.name} · F${gen(ac)}` : 'No cross');
+  setCrossTitle(ac ? `Cross ${ac.no} · F${gen(ac)}` : 'No cross');
 }
 
 function renderLibrary() {
@@ -184,18 +199,14 @@ function renderMain() {
     $('#btnEmptyNew').addEventListener('click', addCross);
     return;
   }
-  const parents = ['F', 'M'].map((s) => c.parents[s].source).filter((s) => s && s.type === 'progeny');
-  const lineage = parents.length ? `<div class="lineage">Parents come from: ${parents.map((s) => {
-    const pc = crossById(s.crossId);
-    return pc ? `<a href="#" data-goto="${pc.id}">${esc(pc.name)}</a> F${gen(pc)}` : '<i>deleted cross</i>';
-  }).join(', ')}</div>` : '';
   $('#main').innerHTML = `
     <section class="cross-head card">
       <div class="ch-row">
-        <input class="cross-name" value="${esc(c.name)}" aria-label="Cross name">
+        <span class="cross-no" title="Cross number: follows the female parent's line">Cross ${esc(c.no)}</span>
+        <input class="cross-name" value="${esc(c.name || '')}" placeholder="add a name (optional)" aria-label="Cross name">
         <span class="badge big" title="Generation of the progeny of this cross">progeny: F${gen(c)}</span>
       </div>
-      ${lineage}
+      <div class="lineage-slot">${lineageHtml(c)}</div>
       <textarea class="cross-notes" rows="1" placeholder="Notes: temperature, date, vial…">${esc(c.notes || '')}</textarea>
     </section>
     <section class="parents">
@@ -204,11 +215,20 @@ function renderMain() {
       <div class="parent-card male card" id="card-M"></div>
     </section>
     <section class="card" id="progeny"></section>`;
-  $('.cross-name').addEventListener('input', (e) => { c.name = e.target.value; save(); scheduleTree(); });
+  $('.cross-name').addEventListener('input', (e) => { c.name = e.target.value.trim() ? e.target.value : ''; save(); scheduleTree(); });
   $('.cross-notes').addEventListener('input', (e) => { c.notes = e.target.value; save(); });
   renderParent('F');
   renderParent('M');
   renderProgeny();
+}
+
+function lineageHtml(c) {
+  const parts = ['F', 'M'].map((s) => [s, c.parents[s].source]).filter(([, src]) => src && src.type === 'progeny');
+  if (!parts.length) return '';
+  return `<div class="lineage">Parents come from: ${parts.map(([s, src]) => {
+    const pc = crossById(src.crossId);
+    return `${SEX[s]} ${pc ? `<a href="#" data-goto="${pc.id}">${esc(crossLabel(pc))}</a> F${gen(pc)}` : '<i>deleted cross</i>'}`;
+  }).join(', ')}</div>`;
 }
 
 function loadOptions(s) {
@@ -219,7 +239,7 @@ function loadOptions(s) {
     if (!res) continue;
     const opts = numberedClasses(res).filter((k) => k.sex === s && k.status === 'viable');
     if (!opts.length) continue;
-    o += `<optgroup label="${esc(c.name)} — F${gen(c)} progeny">${opts.map((k) =>
+    o += `<optgroup label="${esc(crossLabel(c))} — F${gen(c)} progeny">${opts.map((k) =>
       `<option value="prog|${c.id}|${encodeURIComponent(k.key)}">#${k.num} ${esc(trunc(plainGenotype(k.ind), 70))} (${pct(k.pv)})</option>`).join('')}</optgroup>`;
   }
   if (P.stocks.length) o += `<optgroup label="Saved stocks">${P.stocks.map((st) => `<option value="stock|${st.id}">${esc(st.name)}</option>`).join('')}</optgroup>`;
@@ -230,7 +250,17 @@ function loadOptions(s) {
 
 function setParent(s, par, crossObj = active()) {
   crossObj.parents[s] = { overrides: [], sexChoice: 0, ...par };
+  const moved = relocate(P.crosses, crossObj);
   save();
+  const slot = $('.lineage-slot');
+  if (slot && crossObj === active()) slot.innerHTML = lineageHtml(crossObj);
+  if (moved) {
+    const head = $('.cross-no');
+    if (head && crossObj === active()) head.textContent = `Cross ${crossObj.no}`;
+    const up = crossObj.owner && crossById(crossObj.owner);
+    toast(up ? `Renumbered Cross ${moved.from} → Cross ${moved.to}: it now follows the line of Cross ${up.no}.`
+      : `Renumbered Cross ${moved.from} → Cross ${moved.to}: neither parent comes from another cross now.`, 4500);
+  }
 }
 
 function handleLoad(s, v) {
@@ -262,7 +292,7 @@ function renderParent(s) {
   let srcLine = 'typed genotype';
   if (src.type === 'progeny') {
     const pc = crossById(src.crossId);
-    srcLine = `from ${pc ? `<a href="#" data-goto="${pc.id}">${esc(pc.name)}</a>` : '<i>deleted cross</i>'} progeny ${esc(src.label || '')}`;
+    srcLine = `from ${pc ? `<a href="#" data-goto="${pc.id}">${esc(crossLabel(pc))}</a>` : '<i>deleted cross</i>'} progeny ${esc(src.label || '')}`;
   } else if (src.type === 'bdsc') {
     srcLine = `BDSC ${esc(src.stock)}${src.strain ? ` · ${esc(src.strain)}` : ''}
       · <a href="${bdscUrl(src.stock)}" target="_blank" rel="noopener">BDSC page</a>
@@ -412,7 +442,7 @@ function renderDerived(s) {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
   });
   const ss = $('[data-act="save-stock"]', d);
-  if (ss) ss.addEventListener('click', () => saveStock(par.text, par.overrides, `${SEX[s]} of ${c.name}`));
+  if (ss) ss.addEventListener('click', () => saveStock(par.text, par.overrides, `${SEX[s]} of ${crossLabel(c)}`));
   const cp = $('[data-act="copy"]', d);
   if (cp) cp.addEventListener('click', () => copyText(par.text));
 }
@@ -576,7 +606,7 @@ function renderProgeny() {
   }));
   $$('[data-savekey]', box).forEach((b) => b.addEventListener('click', () => {
     const k = all.find((x) => x.key === decodeURIComponent(b.dataset.savekey));
-    saveStock(serializeInd(k.ind), [], `${c.name} #${k.num} ${SEX[k.sex]}`);
+    saveStock(serializeInd(k.ind), [], `${crossLabel(c)} #${k.num} ${SEX[k.sex]}`);
   }));
 }
 
@@ -601,15 +631,16 @@ function useAsParent(fromCross, key, sex) {
   const { res } = computeCross(fromCross);
   const k = numberedClasses(res).find((x) => x.key === key);
   if (!k) return;
-  const nc = newCross(nextCrossNo());
+  const nc = newCross();
   nc.parents[sex] = { text: serializeInd(k.ind), overrides: [], sexChoice: 0, source: { type: 'progeny', crossId: fromCross.id, key, label: `class #${k.num}` } };
+  numberNew(P.crosses, nc);
   P.crosses.push(nc);
   P.activeId = nc.id;
   save();
   renderTree();
   renderMain();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  toast(`New cross: ${fromCross.name} #${k.num} as ${sex === 'F' ? 'female' : 'male'}. Now choose the other parent.`);
+  toast(`New Cross ${nc.no}: ${crossLabel(fromCross)} #${k.num} as ${sex === 'F' ? 'female' : 'male'}. Now choose the other parent.`);
   if (!MOBILE) setTimeout(() => $(`#gt-${sex === 'F' ? 'M' : 'F'}`)?.focus(), 50);
 }
 
@@ -756,7 +787,8 @@ function openGeneDialog(g) {
 // ---------------- global wiring ----------------
 
 function addCross() {
-  const c = newCross(nextCrossNo());
+  const c = newCross();
+  numberNew(P.crosses, c);
   P.crosses.push(c);
   P.activeId = c.id;
   save();
@@ -808,9 +840,9 @@ function wire() {
     if (t.dataset.del) {
       e.stopPropagation();
       const c = crossById(t.dataset.del);
-      if (!confirm(`Delete ${c.name}? Crosses made from its progeny are kept.`)) return;
+      if (!confirm(`Delete ${crossLabel(c)}? Crosses made from its progeny are kept, with their numbers.`)) return;
       P.crosses = P.crosses.filter((x) => x.id !== c.id);
-      // An empty tree is allowed: the next "+ New cross" starts again from Cross 1.
+      // Numbers are never reused while in use; an empty tree starts again from Cross 1.
       if (P.activeId === c.id) P.activeId = P.crosses.length ? P.crosses[0].id : null;
       save(); renderTree(); renderMain();
       return;
